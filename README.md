@@ -4,9 +4,11 @@ A single MCP server that gives any MCP-capable client (Claude Code, Codex CLI, G
 
 **Providers:** OpenAI · Anthropic · Google Gemini · xAI Grok · Jan (local)
 
+You can also select [Cheaper Inference and FreeAI](#optional-chat-gateways) explicitly.
+
 ## Why
 
-When your primary LLM provider is rate-limited or throttled, the work stops. When you want a second/third opinion on an architectural decision, you have to manually paste the same prompt into multiple web UIs and synthesize the responses yourself. This server runs all configured providers in parallel through one tool call and applies a synthesis algorithm so the consumer reads one answer with explicit convergence/divergence signals.
+When your primary LLM provider is rate-limited or throttled, the work stops. When you want a second/third opinion on an architectural decision, you have to manually paste the same prompt into multiple web UIs and synthesize the responses yourself. This server runs the selected providers in parallel through one tool call and applies a synthesis algorithm so the consumer reads one answer with explicit convergence/divergence signals.
 
 The synthesis step is the load-bearing design choice. Raw multi-provider outputs cost more attention to consume than they save in coverage; the synthesized output preserves the cross-provider coverage benefit without the merge tax.
 
@@ -125,6 +127,27 @@ consult_single({
 
 (Gemini for big-context tasks; pick the provider whose strength matches the query.)
 
+### Optional chat gateways
+
+In PowerShell, copy the key for each gateway you want to use into its Lattice variable before starting the server.
+
+```powershell
+$env:LATTICE_CHEAPER_INFERENCE_API_KEY = $env:CHEAPER_INFERENCE_API_KEY
+$env:LATTICE_FREEAI_API_KEY = $env:FREEAI_API_KEY
+```
+
+Use `consult_single` or name the gateways in `providers`. Omitting `providers` keeps the default ensemble unchanged.
+
+```
+consult_single({provider: "cheaper_inference", prompt: "Explain this API design."})
+consult_ensemble({providers: ["freeai", "jan"], prompt: "When should a client retry?"})
+```
+
+- `cheaper_inference` uses [DeepSeek V4.1 Flash](https://api.cheaperinference.com/public/models/deepseek-v4.1-flash) by default. Requests are paid. When the response omits the [billed cost](https://www.cheaperinference.com/api-reference), Lattice estimates it from token counts for the default model only. Other models with missing costs contribute zero to the reported total even if you were charged.
+- `freeai` uses [`auto/chat:free`](https://www.freeai.com/docs). FreeAI routes the conversation to a model provider. [Some providers may train on the data they receive](https://www.freeai.com/privacy). Avoid sensitive prompts.
+
+The manual `tests/live_smoke.py` script calls every configured provider, including both gateways.
+
 ## Synthesis modes
 
 | Mode | Best for | How it works |
@@ -138,14 +161,14 @@ consult_single({
 
 | Tier | Eligible providers |
 |---|---|
-| `any` (default) | all 5 |
-| `cloud_ok` | all 5 |
+| `any` (default) | All five default providers, plus explicitly selected gateways |
+| `cloud_ok` | All five default providers, plus explicitly selected gateways |
 | `local_only` | Jan only — no cloud provider; data goes only to the configured Jan endpoint |
 | `opt_out_only` | Anthropic, OpenAI, Jan — API providers whose published terms say API inputs are not used for training by default (check the current terms yourself) |
 
 ## Cost shape
 
-Per `consult_ensemble` call with all 5 providers, typical ~2k input + ~500 output tokens (approximate 2026 pricing):
+Per `consult_ensemble` call with all 5 default providers, typical ~2k input + ~500 output tokens (approximate 2026 pricing):
 
 | Provider | Cost per call |
 |---|---|
@@ -172,6 +195,8 @@ lattice-consult-mcp server
     ├─ GeminiProvider ───► generativelanguage.googleapis.com
     ├─ XaiProvider ──────► api.x.ai/v1
     ├─ JanProvider ──────► localhost:1337/v1 (or configured)
+    ├─ CheaperInferenceProvider ► api.cheaperinference.com/v1
+    ├─ FreeAIProvider ───► www.freeai.com/api/v1
     │
     ├─ ensemble.consult_ensemble()
     │     asyncio.gather parallel dispatch with per-provider timeout

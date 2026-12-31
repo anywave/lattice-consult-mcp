@@ -13,6 +13,7 @@ def load_all() -> Dict[str, LatticeProvider]:
     Callers consult `instance.config.available` to know which to dispatch to.
     """
     from . import openai_provider, anthropic_provider, gemini_provider, xai_provider, jan_provider
+    from .gateway_provider import CheaperInferenceProvider, FreeAIProvider
 
     builders = [
         ("openai", openai_provider.build_config, openai_provider.OpenAIProvider),
@@ -20,6 +21,8 @@ def load_all() -> Dict[str, LatticeProvider]:
         ("gemini", gemini_provider.build_config, gemini_provider.GeminiProvider),
         ("xai", xai_provider.build_config, xai_provider.XaiProvider),
         ("jan", jan_provider.build_config, jan_provider.JanProvider),
+        (CheaperInferenceProvider.name, CheaperInferenceProvider.build_config, CheaperInferenceProvider),
+        (FreeAIProvider.name, FreeAIProvider.build_config, FreeAIProvider),
     ]
     out: Dict[str, LatticeProvider] = {}
     for name, build, cls in builders:
