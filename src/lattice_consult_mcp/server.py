@@ -43,7 +43,7 @@ def _build_server() -> tuple[Server, Dict[str, LatticeProvider]]:
                 inputSchema={
                     "type": "object",
                     "properties": {
-                        "provider": {"type": "string", "description": "One of: openai, anthropic, gemini, xai, jan"},
+                        "provider": {"type": "string", "description": "One of: " + ", ".join(providers)},
                         "model": {"type": "string", "description": "Provider-specific model id (omit for default)"},
                         "system": {"type": "string", "description": "System prompt (optional)"},
                         "prompt": {"type": "string", "description": "User prompt"},
@@ -69,7 +69,11 @@ def _build_server() -> tuple[Server, Dict[str, LatticeProvider]]:
                         "providers": {
                             "type": "array",
                             "items": {"type": "string"},
-                            "description": "Provider names to consult. Omit = all available + eligible.",
+                            "description": (
+                                "Provider names to consult. Omit for the default ensemble. "
+                                "cheaper_inference and freeai require explicit selection "
+                                "and privacy_tier any or cloud_ok."
+                            ),
                         },
                         "synthesis_mode": {
                             "type": "string",

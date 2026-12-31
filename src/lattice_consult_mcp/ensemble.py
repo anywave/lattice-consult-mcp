@@ -38,6 +38,7 @@ class EnsembleResponse:
 
 
 # Privacy tier definitions -- which providers are eligible per tier
+_EXPLICIT_GATEWAYS = {"cheaper_inference", "freeai"}
 _PRIVACY_TIERS = {
     "any": {"openai", "anthropic", "gemini", "xai", "jan"},
     "cloud_ok": {"openai", "anthropic", "gemini", "xai", "jan"},
@@ -62,7 +63,7 @@ async def consult_ensemble(
     """Dispatch prompt to N providers in parallel; synthesize results.
 
     `selected` is a list of provider names OR ProviderSpec for explicit model
-    selection. None = use all available providers eligible under `privacy_tier`.
+    selection. None = use eligible providers except explicit-only gateways.
     """
     # Determine which provider+model pairs to consult
     eligible = _PRIVACY_TIERS.get(privacy_tier, _PRIVACY_TIERS["any"])
@@ -73,7 +74,9 @@ async def consult_ensemble(
         # all available + eligible providers, default model each
         targets: List[ProviderSpec] = []
         for name, p in providers.items():
-            if name not in eligible:
+            if name in _EXPLICIT_GATEWAYS:
+                skipped.append(f"{name}: requires explicit selection")
+            elif name not in eligible:
                 skipped.append(f"{name}: ineligible under tier={privacy_tier}")
             elif not p.config.available:
                 skipped.append(f"{name}: unavailable (no key/config)")
@@ -81,6 +84,8 @@ async def consult_ensemble(
                 targets.append(ProviderSpec(provider=name, model=None))
     else:
         targets = []
+        if privacy_tier in {"any", "cloud_ok"}:
+            eligible = eligible | _EXPLICIT_GATEWAYS
         for s in selected:
             spec = ProviderSpec(provider=s, model=None) if isinstance(s, str) else s
             if spec.provider not in eligible:
